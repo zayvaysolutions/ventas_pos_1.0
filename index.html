@@ -1,0 +1,2990 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>RestaurantPOS v3.2 - Sistema Profesional Mejorado</title>
+    
+    <!-- Dependencias -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <style>
+        /* ============================================================================
+           RESET Y ESTILOS BASE
+           ============================================================================ */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        input, select, textarea {
+            font-size: 16px !important;
+        }
+
+        /* ============================================================================
+           ESTILOS DE IMPRESIÓN TÉRMICA
+           ============================================================================ */
+        @media print {
+            @page {
+                size: 80mm auto;
+                margin: 0;
+            }
+            body {
+                margin: 0;
+                padding: 0;
+                background: white;
+            }
+            .no-print {
+                display: none !important;
+            }
+            .thermal-receipt {
+                width: 80mm !important;
+                font-family: 'Courier New', monospace !important;
+                font-size: 12px !important;
+                padding: 5mm !important;
+                margin: 0 auto !important;
+                box-shadow: none !important;
+            }
+        }
+
+        .thermal-receipt {
+            width: 80mm;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            padding: 20px;
+            margin: 0 auto;
+            background: white;
+        }
+
+        /* ============================================================================
+           SCROLL PERSONALIZADO
+           ============================================================================ */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1;
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #888;
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: #555;
+        }
+
+        /* ============================================================================
+           GRID DE EMOJIS
+           ============================================================================ */
+        .emoji-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(45px, 1fr));
+            gap: 6px;
+        }
+
+        @media (min-width: 640px) {
+            .emoji-grid {
+                grid-template-columns: repeat(8, 1fr);
+                gap: 8px;
+            }
+        }
+
+        .emoji-button {
+            font-size: 1.25rem;
+            width: 100%;
+            aspect-ratio: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 8px;
+            transition: all 0.2s;
+            cursor: pointer;
+            min-height: 40px;
+        }
+
+        @media (min-width: 640px) {
+            .emoji-button {
+                font-size: 1.5rem;
+            }
+        }
+
+        .emoji-button:hover {
+            transform: scale(1.1);
+            background-color: #f3f4f6;
+        }
+
+        .emoji-button.selected {
+            background-color: #fed7aa;
+            border: 2px solid #f97316;
+            transform: scale(1.1);
+        }
+
+        /* ============================================================================
+           ANIMACIONES
+           ============================================================================ */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @keyframes slideIn {
+            from { transform: translateX(20px); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+
+        .fade-in {
+            animation: fadeIn 0.3s ease-out;
+        }
+
+        .slide-in {
+            animation: slideIn 0.3s ease-out;
+        }
+
+        .time-update {
+            animation: fadeIn 0.3s ease-out;
+        }
+
+        /* ============================================================================
+           GRID DE PRODUCTOS
+           ============================================================================ */
+        .product-grid {
+            display: grid;
+            gap: 0.75rem;
+            grid-template-columns: repeat(2, 1fr);
+        }
+
+        @media (min-width: 640px) {
+            .product-grid {
+                grid-template-columns: repeat(3, 1fr);
+                gap: 1rem;
+            }
+        }
+
+        @media (min-width: 1024px) {
+            .product-grid {
+                grid-template-columns: repeat(4, 1fr);
+            }
+        }
+
+        /* ============================================================================
+           MODALES
+           ============================================================================ */
+        .modal-overlay {
+            animation: fadeIn 0.2s ease-out;
+        }
+
+        .modal-content {
+            max-height: 90vh;
+            overflow-y: auto;
+            animation: slideIn 0.3s ease-out;
+        }
+
+        @media (max-width: 640px) {
+            .modal-content {
+                max-height: 85vh;
+                margin: 0.5rem;
+            }
+        }
+
+        /* ============================================================================
+           BOTONES TÁCTILES
+           ============================================================================ */
+        .btn-touch {
+            padding: 0.75rem 1rem;
+            font-weight: 600;
+            border-radius: 0.5rem;
+            transition: all 0.2s;
+            cursor: pointer;
+        }
+
+        .btn-touch:active {
+            transform: scale(0.98);
+        }
+
+        @media (max-width: 640px) {
+            .btn-touch {
+                padding: 0.875rem 1rem;
+            }
+        }
+
+        /* ============================================================================
+           BADGES Y ESTADOS
+           ============================================================================ */
+        .badge-deleted {
+            background-color: #fee2e2;
+            color: #991b1b;
+            padding: 0.25rem 0.5rem;
+            border-radius: 0.375rem;
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+
+        .badge-active {
+            background-color: #dcfce7;
+            color: #166534;
+            padding: 0.25rem 0.5rem;
+            border-radius: 0.375rem;
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+
+        .badge-cancelled {
+            background-color: #fef3c7;
+            color: #92400e;
+            padding: 0.25rem 0.5rem;
+            border-radius: 0.375rem;
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+
+        /* ============================================================================
+           UTILIDADES MÓVILES
+           ============================================================================ */
+        .touch-target {
+            min-width: 44px;
+            min-height: 44px;
+        }
+
+        @media (max-width: 640px) {
+            .container-mobile {
+                padding-left: 0.75rem;
+                padding-right: 0.75rem;
+            }
+        }
+
+        .main-container {
+            padding-bottom: 80px;
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useContext, createContext, useCallback, useMemo, useRef } = React;
+
+        // ============================================================================
+        // CONFIGURACIÓN Y CONSTANTES
+        // ============================================================================
+        const CONFIG = {
+            STORAGE_KEYS: {
+                PRODUCTS: 'restaurantpos_products',
+                SALES: 'restaurantpos_sales',
+                CATEGORIES: 'restaurantpos_categories',
+                USERS: 'restaurantpos_users',
+                BUSINESS: 'restaurantpos_business',
+                MANUAL_DATA: 'restaurantpos_manual_data'
+            },
+            DEFAULT_BUSINESS: {
+                name: 'Mi Restaurante',
+                logo: '🍽️',
+                logoType: 'emoji'
+            },
+            PRODUCT_EMOJIS: [
+                '🍕', '🍔', '🍟', '🌭', '🥪', '🌮', '🌯', '🥙',
+                '🍝', '🥗', '🍛', '🍜', '🍲', '🥘', '🍳', '🥞',
+                '🧇', '🥓', '🍗', '🍖', '🦴', '🌶️', '🫑', '🥕',
+                '🍞', '🥐', '🥖', '🥨', '🧀', '🥚', '🥤', '☕',
+                '🍵', '🧃', '🧋', '🍺', '🍷', '🥂', '🍹', '🍸',
+                '🧁', '🍰', '🎂', '🍮', '🍩', '🍪', '🍫', '🍬'
+            ]
+        };
+
+        // ============================================================================
+        // SERVICIOS DE ALMACENAMIENTO LOCAL
+        // ============================================================================
+        const StorageService = {
+            save: (key, data) => {
+                try {
+                    localStorage.setItem(key, JSON.stringify(data));
+                    return true;
+                } catch (error) {
+                    console.error('Error guardando en localStorage:', error);
+                    return false;
+                }
+            },
+            
+            load: (key, defaultValue = null) => {
+                try {
+                    const item = localStorage.getItem(key);
+                    return item ? JSON.parse(item) : defaultValue;
+                } catch (error) {
+                    console.error('Error cargando de localStorage:', error);
+                    return defaultValue;
+                }
+            },
+            
+            remove: (key) => {
+                try {
+                    localStorage.removeItem(key);
+                    return true;
+                } catch (error) {
+                    console.error('Error eliminando de localStorage:', error);
+                    return false;
+                }
+            },
+            
+            clear: () => {
+                try {
+                    Object.values(CONFIG.STORAGE_KEYS).forEach(key => {
+                        localStorage.removeItem(key);
+                    });
+                    return true;
+                } catch (error) {
+                    console.error('Error limpiando localStorage:', error);
+                    return false;
+                }
+            }
+        };
+
+        // ============================================================================
+        // UTILIDADES Y FORMATEADORES
+        // ============================================================================
+        const Formatters = {
+            currency: (amount) => `$${Number(amount).toFixed(2)}`,
+            date: (dateString) => {
+                const date = new Date(dateString);
+                return date.toLocaleDateString('es-ES');
+            },
+            time: (date) => {
+                return new Date(date).toLocaleTimeString('es-ES', {
+                    hour: '2-digit',
+                    minute: '2-digit'
+                });
+            }
+        };
+
+        // ============================================================================
+        // ICONOS SVG
+        // ============================================================================
+        const Icons = {
+            ShoppingCart: ({ size = 24, className = "" }) => (
+                <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={className}>
+                    <circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/>
+                    <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/>
+                </svg>
+            ),
+            Package: ({ size = 24, className = "" }) => (
+                <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={className}>
+                    <path d="M12.89 1.45l8 4A2 2 0 0 1 22 7.24v9.53a2 2 0 0 1-1.11 1.79l-8 4a2 2 0 0 1-1.79 0l-8-4a2 2 0 0 1-1.1-1.8V7.24a2 2 0 0 1 1.11-1.79l8-4a2 2 0 0 1 1.78 0z"/>
+                    <polyline points="2.32 6.16 12 11 21.68 6.16"/><line x1="12" y1="22.76" x2="12" y2="11"/>
+                </svg>
+            ),
+            BarChart: ({ size = 24, className = "" }) => (
+                <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={className}>
+                    <line x1="12" y1="20" x2="12" y2="10"/><line x1="18" y1="20" x2="18" y2="4"/>
+                    <line x1="6" y1="20" x2="6" y2="16"/>
+                </svg>
+            ),
+            Settings: ({ size = 24, className = "" }) => (
+                <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={className}>
+                    <circle cx="12" cy="12" r="3"/>
+                    <path d="M12 1v6m0 6v6m5.2-14.4l-4.2 4.2m0 6l-4.2 4.2M23 12h-6m-6 0H1m14.4 5.2l-4.2-4.2m0-6l-4.2-4.2"/>
+                </svg>
+            ),
+            Plus: ({ size = 24, className = "" }) => (
+                <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={className}>
+                    <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+                </svg>
+            ),
+            Minus: ({ size = 24, className = "" }) => (
+                <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={className}>
+                    <line x1="5" y1="12" x2="19" y2="12"/>
+                </svg>
+            ),
+            Trash: ({ size = 24, className = "" }) => (
+                <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={className}>
+                    <polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+                </svg>
+            ),
+            Edit: ({ size = 24, className = "" }) => (
+                <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={className}>
+                    <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
+                    <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
+                </svg>
+            ),
+            X: ({ size = 24, className = "" }) => (
+                <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={className}>
+                    <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+                </svg>
+            ),
+            Check: ({ size = 24, className = "" }) => (
+                <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={className}>
+                    <polyline points="20 6 9 17 4 12"/>
+                </svg>
+            ),
+            Search: ({ size = 24, className = "" }) => (
+                <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={className}>
+                    <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
+                </svg>
+            ),
+            DollarSign: ({ size = 24, className = "" }) => (
+                <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={className}>
+                    <line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>
+                </svg>
+            ),
+            CreditCard: ({ size = 24, className = "" }) => (
+                <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={className}>
+                    <rect x="1" y="4" width="22" height="16" rx="2" ry="2"/>
+                    <line x1="1" y1="10" x2="23" y2="10"/>
+                </svg>
+            ),
+            Printer: ({ size = 24, className = "" }) => (
+                <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={className}>
+                    <polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>
+                    <rect x="6" y="14" width="12" height="8"/>
+                </svg>
+            ),
+            Upload: ({ size = 24, className = "" }) => (
+                <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={className}>
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/>
+                    <line x1="12" y1="3" x2="12" y2="15"/>
+                </svg>
+            ),
+            Download: ({ size = 24, className = "" }) => (
+                <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={className}>
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/>
+                    <line x1="12" y1="15" x2="12" y2="3"/>
+                </svg>
+            ),
+            LogOut: ({ size = 24, className = "" }) => (
+                <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={className}>
+                    <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+                    <polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>
+                </svg>
+            ),
+            User: ({ size = 24, className = "" }) => (
+                <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={className}>
+                    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+                    <circle cx="12" cy="7" r="4"/>
+                </svg>
+            ),
+            RefreshCw: ({ size = 24, className = "" }) => (
+                <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={className}>
+                    <polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/>
+                    <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>
+                </svg>
+            ),
+            Database: ({ size = 24, className = "" }) => (
+                <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={className}>
+                    <ellipse cx="12" cy="5" rx="9" ry="3"/>
+                    <path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/>
+                    <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/>
+                </svg>
+            ),
+            FileText: ({ size = 24, className = "" }) => (
+                <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={className}>
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                    <polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/>
+                    <line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/>
+                </svg>
+            ),
+            Archive: ({ size = 24, className = "" }) => (
+                <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={className}>
+                    <polyline points="21 8 21 21 3 21 3 8"/><rect x="1" y="3" width="22" height="5"/>
+                    <line x1="10" y1="12" x2="14" y2="12"/>
+                </svg>
+            ),
+            Ban: ({ size = 24, className = "" }) => (
+                <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={className}>
+                    <circle cx="12" cy="12" r="10"/>
+                    <line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/>
+                </svg>
+            ),
+            FullScreen: ({ size = 24, className = "" }) => (
+                <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={className}>
+                    <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/>
+                </svg>
+            ),
+            Minimize: ({ size = 24, className = "" }) => (
+                <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={className}>
+                    <path d="M8 3v3a2 2 0 0 1-2 2H3m18 0h-3a2 2 0 0 1-2-2V3m0 18v-3a2 2 0 0 1 2-2h3M3 16h3a2 2 0 0 1 2 2v3"/>
+                </svg>
+            ),
+        };
+
+        // ============================================================================
+        // COMPONENTE: BOTÓN REUTILIZABLE
+        // ============================================================================
+        const Button = ({ 
+            children, 
+            onClick, 
+            variant = 'primary', 
+            icon, 
+            fullWidth = false, 
+            disabled = false,
+            className = '',
+            type = 'button'
+        }) => {
+            const variants = {
+                primary: 'bg-orange-500 hover:bg-orange-600 text-white',
+                secondary: 'bg-gray-200 hover:bg-gray-300 text-gray-800',
+                danger: 'bg-red-500 hover:bg-red-600 text-white',
+                success: 'bg-green-500 hover:bg-green-600 text-white',
+                info: 'bg-blue-500 hover:bg-blue-600 text-white',
+                warning: 'bg-yellow-500 hover:bg-yellow-600 text-white',
+            };
+
+            return (
+                <button
+                    type={type}
+                    onClick={onClick}
+                    disabled={disabled}
+                    className={`
+                        btn-touch flex items-center justify-center gap-2 
+                        ${variants[variant]}
+                        ${fullWidth ? 'w-full' : ''}
+                        ${disabled ? 'opacity-50 cursor-not-allowed' : ''}
+                        ${className}
+                    `}
+                >
+                    {icon && <span className="flex-shrink-0">{icon}</span>}
+                    {children}
+                </button>
+            );
+        };
+
+        // ============================================================================
+        // CONTEXTO DE LA APLICACIÓN
+        // ============================================================================
+        const AppContext = createContext();
+
+        // ============================================================================
+        // COMPONENTE: LOGIN
+        // ============================================================================
+        const Login = ({ onLogin }) => {
+            const [username, setUsername] = useState('');
+            const [password, setPassword] = useState('');
+
+            const handleSubmit = (e) => {
+                e.preventDefault();
+                onLogin(username, password);
+            };
+
+            return (
+                <div className="min-h-screen bg-gradient-to-br from-orange-400 to-orange-600 flex items-center justify-center p-4">
+                    <div className="bg-white rounded-2xl shadow-2xl p-6 sm:p-8 w-full max-w-md fade-in">
+                        <div className="text-center mb-8">
+                            <div className="text-6xl mb-4">🍽️</div>
+                            <h1 className="text-2xl sm:text-3xl font-bold text-gray-800 mb-2">RestaurantPOS v3.2</h1>
+                            <p className="text-gray-600">Sistema de Punto de Venta Mejorado</p>
+                        </div>
+
+                        <form onSubmit={handleSubmit} className="space-y-4">
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700 mb-2">Usuario</label>
+                                <input
+                                    type="text"
+                                    value={username}
+                                    onChange={(e) => setUsername(e.target.value)}
+                                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+                                    placeholder="Ingresa tu usuario"
+                                    required
+                                />
+                            </div>
+
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700 mb-2">Contraseña</label>
+                                <input
+                                    type="password"
+                                    value={password}
+                                    onChange={(e) => setPassword(e.target.value)}
+                                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+                                    placeholder="Ingresa tu contraseña"
+                                    required
+                                />
+                            </div>
+
+                            <Button type="submit" variant="primary" fullWidth>
+                                Iniciar Sesión
+                            </Button>
+                        </form>
+                    </div>
+                </div>
+            );
+        };
+
+        // ============================================================================
+        // COMPONENTE: HEADER (MODIFICADO CON BOTÓN DE PANTALLA COMPLETA)
+        // ============================================================================
+        const Header = ({ user, onLogout }) => {
+            const [currentTime, setCurrentTime] = useState(new Date());
+            const [isFullScreen, setIsFullScreen] = useState(false);
+
+            useEffect(() => {
+                const timer = setInterval(() => setCurrentTime(new Date()), 1000);
+                
+                // Detectar cambios en el estado de pantalla completa
+                const handleFullScreenChange = () => {
+                    setIsFullScreen(
+                        document.fullscreenElement || 
+                        document.webkitFullscreenElement || 
+                        document.msFullscreenElement
+                    );
+                };
+
+                document.addEventListener('fullscreenchange', handleFullScreenChange);
+                document.addEventListener('webkitfullscreenchange', handleFullScreenChange);
+                document.addEventListener('msfullscreenchange', handleFullScreenChange);
+
+                return () => {
+                    clearInterval(timer);
+                    document.removeEventListener('fullscreenchange', handleFullScreenChange);
+                    document.removeEventListener('webkitfullscreenchange', handleFullScreenChange);
+                    document.removeEventListener('msfullscreenchange', handleFullScreenChange);
+                };
+            }, []);
+
+            const toggleFullScreen = () => {
+                const element = document.documentElement;
+                
+                if (!isFullScreen) {
+                    // Entrar en pantalla completa
+                    if (element.requestFullscreen) {
+                        element.requestFullscreen();
+                    } else if (element.webkitRequestFullscreen) {
+                        element.webkitRequestFullscreen();
+                    } else if (element.msRequestFullscreen) {
+                        element.msRequestFullscreen();
+                    }
+                } else {
+                    // Salir de pantalla completa
+                    if (document.exitFullscreen) {
+                        document.exitFullscreen();
+                    } else if (document.webkitExitFullscreen) {
+                        document.webkitExitFullscreen();
+                    } else if (document.msExitFullscreen) {
+                        document.msExitFullscreen();
+                    }
+                }
+            };
+
+            return (
+                <header className="bg-white shadow-md sticky top-0 z-40">
+                    <div className="container mx-auto px-3 sm:px-6 py-3 sm:py-4">
+                        <div className="flex justify-between items-center">
+                            <div className="flex items-center gap-2 sm:gap-3">
+                                <span className="text-3xl sm:text-4xl">🍽️</span>
+                                <div>
+                                    <h1 className="text-lg sm:text-xl font-bold text-gray-800">RestaurantPOS v3.2</h1>
+                                    <p className="text-xs sm:text-sm text-gray-600">
+                                        {user?.name} ({user?.role === 'admin' ? 'Administrador' : 'Cajero'})
+                                    </p>
+                                </div>
+                            </div>
+
+                            <div className="flex items-center gap-2 sm:gap-4">
+                                <div className="text-right hidden sm:block">
+                                    <div className="text-sm font-semibold text-gray-800 time-update">
+                                        {currentTime.toLocaleTimeString('es-ES')}
+                                    </div>
+                                    <div className="text-xs text-gray-600">
+                                        {currentTime.toLocaleDateString('es-ES')}
+                                    </div>
+                                </div>
+
+                                {/* Botón de Pantalla Completa */}
+                                <button
+                                    onClick={toggleFullScreen}
+                                    className="touch-target p-2 hover:bg-gray-100 rounded-lg transition"
+                                    title={isFullScreen ? "Salir de pantalla completa" : "Pantalla completa"}
+                                >
+                                    {isFullScreen ? (
+                                        <Icons.Minimize size={20} className="text-gray-600" />
+                                    ) : (
+                                        <Icons.FullScreen size={20} className="text-gray-600" />
+                                    )}
+                                </button>
+
+                                <button
+                                    onClick={onLogout}
+                                    className="touch-target p-2 hover:bg-gray-100 rounded-lg transition"
+                                    title="Cerrar Sesión"
+                                >
+                                    <Icons.LogOut size={20} className="text-gray-600" />
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </header>
+            );
+        };
+
+        // ============================================================================
+        // COMPONENTE: NAVEGACIÓN (AGREGADO DASHBOARD PARA ADMIN)
+        // ============================================================================
+        const Navigation = ({ currentView, onViewChange }) => {
+            const { currentUser } = useContext(AppContext);
+
+            const navItems = [
+                { id: 'sales', label: 'Ventas', icon: <Icons.ShoppingCart size={20} />, roles: ['admin', 'cashier'] },
+                { id: 'reports', label: 'Reportes', icon: <Icons.BarChart size={20} />, roles: ['admin', 'cashier'] },
+                { id: 'inventory', label: 'Inventario', icon: <Icons.Package size={20} />, roles: ['admin'] },
+                { id: 'dashboard', label: 'Dashboard', icon: <Icons.Database size={20} />, roles: ['admin'] },
+                { id: 'settings', label: 'Ajustes', icon: <Icons.Settings size={20} />, roles: ['admin'] },
+            ];
+
+            return (
+                <nav className="bg-white border-b border-gray-200 sticky top-[72px] sm:top-[80px] z-30">
+                    <div className="container mx-auto px-2 sm:px-6">
+                        <div className="flex overflow-x-auto gap-1 sm:gap-2 py-2">
+                            {navItems.filter(item => item.roles.includes(currentUser?.role)).map((item) => (
+                                <button
+                                    key={item.id}
+                                    onClick={() => onViewChange(item.id)}
+                                    className={`
+                                        flex items-center gap-2 px-3 sm:px-4 py-2 rounded-lg font-medium transition whitespace-nowrap
+                                        ${currentView === item.id
+                                            ? 'bg-orange-500 text-white'
+                                            : 'text-gray-600 hover:bg-gray-100'
+                                        }
+                                    `}
+                                >
+                                    {item.icon}
+                                    <span className="text-sm sm:text-base">{item.label}</span>
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+                </nav>
+            );
+        };
+
+        // ============================================================================
+        // COMPONENTE: MÓDULO DE VENTAS
+        // ============================================================================
+        const SalesModule = () => {
+            const { products, cart, addToCart, removeFromCart, updateQuantity, getTotal, setShowPaymentModal } = useContext(AppContext);
+            const [searchTerm, setSearchTerm] = useState('');
+            const [selectedCategory, setSelectedCategory] = useState('all');
+
+            // Filtrar solo productos activos (no eliminados)
+            const activeProducts = products.filter(p => !p.deleted);
+
+            const filteredProducts = activeProducts.filter(product => {
+                const matchesSearch = product.name.toLowerCase().includes(searchTerm.toLowerCase());
+                const matchesCategory = selectedCategory === 'all' || product.category === selectedCategory;
+                return matchesSearch && matchesCategory && product.stock > 0;
+            });
+
+            const categories = ['all', ...new Set(activeProducts.map(p => p.category))];
+
+            return (
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6">
+                    {/* Panel de Productos */}
+                    <div className="lg:col-span-2 space-y-4">
+                        <div className="bg-white rounded-xl shadow-md p-4">
+                            <div className="flex flex-col sm:flex-row gap-3 mb-4">
+                                <div className="flex-1 relative">
+                                    <Icons.Search size={20} className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
+                                    <input
+                                        type="text"
+                                        placeholder="Buscar productos..."
+                                        value={searchTerm}
+                                        onChange={(e) => setSearchTerm(e.target.value)}
+                                        className="w-full pl-10 pr-4 py-2 sm:py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500"
+                                    />
+                                </div>
+                                <select
+                                    value={selectedCategory}
+                                    onChange={(e) => setSelectedCategory(e.target.value)}
+                                    className="px-4 py-2 sm:py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500"
+                                >
+                                    <option value="all">Todas las categorías</option>
+                                    {categories.filter(c => c !== 'all').map(category => (
+                                        <option key={category} value={category}>{category}</option>
+                                    ))}
+                                </select>
+                            </div>
+
+                            <div className="product-grid">
+                                {filteredProducts.map(product => (
+                                    <button
+                                        key={product.id}
+                                        onClick={() => addToCart(product)}
+                                        className="bg-white border-2 border-gray-200 rounded-xl p-3 sm:p-4 hover:border-orange-500 hover:shadow-lg transition text-left"
+                                    >
+                                        <div className="text-3xl sm:text-4xl mb-2">{product.emoji}</div>
+                                        <h3 className="font-semibold text-sm sm:text-base text-gray-800 mb-1">{product.name}</h3>
+                                        <div className="flex justify-between items-center">
+                                            <span className="text-orange-600 font-bold text-sm sm:text-base">{Formatters.currency(product.price)}</span>
+                                            <span className="text-xs text-gray-500">Stock: {product.stock}</span>
+                                        </div>
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Carrito de Compras */}
+                    <div className="lg:col-span-1">
+                        <div className="bg-white rounded-xl shadow-md p-4 sm:p-6 sticky top-32">
+                            <h2 className="text-xl font-bold mb-4 flex items-center gap-2">
+                                <Icons.ShoppingCart size={24} />
+                                Carrito
+                            </h2>
+
+                            <div className="space-y-3 mb-4 max-h-[400px] overflow-y-auto">
+                                {cart.length === 0 ? (
+                                    <p className="text-gray-500 text-center py-8">Carrito vacío</p>
+                                ) : (
+                                    cart.map(item => (
+                                        <div key={item.id} className="flex items-center gap-3 p-3 bg-gray-50 rounded-lg">
+                                            <span className="text-2xl">{item.emoji}</span>
+                                            <div className="flex-1">
+                                                <h4 className="font-semibold text-sm">{item.name}</h4>
+                                                <p className="text-orange-600 font-bold text-sm">{Formatters.currency(item.price)}</p>
+                                            </div>
+                                            <div className="flex items-center gap-2">
+                                                <button
+                                                    onClick={() => updateQuantity(item.id, -1)}
+                                                    className="touch-target p-1 bg-gray-200 rounded hover:bg-gray-300"
+                                                >
+                                                    <Icons.Minus size={16} />
+                                                </button>
+                                                <span className="w-8 text-center font-semibold">{item.quantity}</span>
+                                                <button
+                                                    onClick={() => updateQuantity(item.id, 1)}
+                                                    className="touch-target p-1 bg-gray-200 rounded hover:bg-gray-300"
+                                                >
+                                                    <Icons.Plus size={16} />
+                                                </button>
+                                                <button
+                                                    onClick={() => removeFromCart(item.id)}
+                                                    className="touch-target p-1 bg-red-100 text-red-600 rounded hover:bg-red-200 ml-2"
+                                                >
+                                                    <Icons.Trash size={16} />
+                                                </button>
+                                            </div>
+                                        </div>
+                                    ))
+                                )}
+                            </div>
+
+                            <div className="border-t pt-4">
+                                <div className="flex justify-between items-center mb-4">
+                                    <span className="text-lg font-semibold">Total:</span>
+                                    <span className="text-2xl font-bold text-orange-600">{Formatters.currency(getTotal())}</span>
+                                </div>
+
+                                <Button
+                                    variant="primary"
+                                    fullWidth
+                                    disabled={cart.length === 0}
+                                    onClick={() => setShowPaymentModal(true)}
+                                    icon={<Icons.DollarSign size={20} />}
+                                >
+                                    Procesar Pago
+                                </Button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        // ============================================================================
+        // COMPONENTE: MODAL DE PAGO (MEJORADO CON PAGO MIXTO)
+        // ============================================================================
+        const PaymentModal = ({ isOpen, onClose, onConfirm }) => {
+            const { cart, getTotal } = useContext(AppContext);
+            const [paymentMethod, setPaymentMethod] = useState('cash');
+            const [amountCash, setAmountCash] = useState('');
+            const [amountTransfer, setAmountTransfer] = useState('');
+            const [customerName, setCustomerName] = useState('');
+
+            const total = parseFloat(getTotal());
+            
+            // Cálculo para pago mixto
+            const cashAmount = parseFloat(amountCash) || 0;
+            const transferAmount = parseFloat(amountTransfer) || 0;
+            const totalReceived = paymentMethod === 'mixed' ? cashAmount + transferAmount : (paymentMethod === 'cash' ? cashAmount : total);
+            const change = paymentMethod === 'cash' ? totalReceived - total : 0;
+
+            // Actualizar transferencia automáticamente cuando cambia el efectivo en modo mixto
+            useEffect(() => {
+                if (paymentMethod === 'mixed' && amountCash) {
+                    const cash = parseFloat(amountCash) || 0;
+                    const remaining = Math.max(0, total - cash);
+                    setAmountTransfer(remaining.toFixed(2));
+                }
+            }, [amountCash, paymentMethod, total]);
+
+            if (!isOpen) return null;
+
+            const handlePaymentMethodChange = (method) => {
+                setPaymentMethod(method);
+                setAmountCash('');
+                setAmountTransfer('');
+            };
+
+            const handleConfirm = () => {
+                if (paymentMethod === 'cash' && totalReceived < total) {
+                    alert('El monto recibido es insuficiente');
+                    return;
+                }
+
+                if (paymentMethod === 'mixed' && (cashAmount + transferAmount) < total) {
+                    alert('El monto total (efectivo + transferencia) es insuficiente');
+                    return;
+                }
+
+                const paymentData = {
+                    items: cart,
+                    total,
+                    paymentMethod,
+                    customerName: customerName || 'Cliente General'
+                };
+
+                if (paymentMethod === 'cash') {
+                    paymentData.amountReceived = totalReceived;
+                    paymentData.change = change;
+                } else if (paymentMethod === 'mixed') {
+                    paymentData.amountCash = cashAmount;
+                    paymentData.amountTransfer = transferAmount;
+                    paymentData.amountReceived = cashAmount + transferAmount;
+                    paymentData.change = 0;
+                } else {
+                    paymentData.amountReceived = total;
+                    paymentData.change = 0;
+                }
+
+                onConfirm(paymentData);
+
+                // Resetear el formulario
+                setPaymentMethod('cash');
+                setAmountCash('');
+                setAmountTransfer('');
+                setCustomerName('');
+            };
+
+            return (
+                <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50 modal-overlay">
+                    <div className="bg-white rounded-xl shadow-2xl w-full max-w-md modal-content">
+                        <div className="p-4 sm:p-6">
+                            <div className="flex justify-between items-center mb-6">
+                                <h3 className="text-xl font-bold">Procesar Pago</h3>
+                                <button onClick={onClose} className="touch-target p-2 hover:bg-gray-100 rounded-lg">
+                                    <Icons.X size={24} />
+                                </button>
+                            </div>
+
+                            <div className="space-y-4">
+                                <div>
+                                    <label className="block text-sm font-medium mb-2">Nombre del Cliente (Opcional)</label>
+                                    <input
+                                        type="text"
+                                        value={customerName}
+                                        onChange={(e) => setCustomerName(e.target.value)}
+                                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500"
+                                        placeholder="Cliente General"
+                                    />
+                                </div>
+
+                                <div>
+                                    <label className="block text-sm font-medium mb-2">Método de Pago</label>
+                                    <div className="grid grid-cols-3 gap-2">
+                                        <button
+                                            onClick={() => handlePaymentMethodChange('cash')}
+                                            className={`p-3 rounded-lg border-2 flex flex-col items-center gap-1 ${
+                                                paymentMethod === 'cash' ? 'border-orange-500 bg-orange-50' : 'border-gray-300'
+                                            }`}
+                                        >
+                                            <Icons.DollarSign size={20} />
+                                            <span className="font-semibold text-xs">Efectivo</span>
+                                        </button>
+                                        <button
+                                            onClick={() => handlePaymentMethodChange('card')}
+                                            className={`p-3 rounded-lg border-2 flex flex-col items-center gap-1 ${
+                                                paymentMethod === 'card' ? 'border-orange-500 bg-orange-50' : 'border-gray-300'
+                                            }`}
+                                        >
+                                            <Icons.CreditCard size={20} />
+                                            <span className="font-semibold text-xs">Tarjeta</span>
+                                        </button>
+                                        <button
+                                            onClick={() => handlePaymentMethodChange('mixed')}
+                                            className={`p-3 rounded-lg border-2 flex flex-col items-center gap-1 ${
+                                                paymentMethod === 'mixed' ? 'border-orange-500 bg-orange-50' : 'border-gray-300'
+                                            }`}
+                                        >
+                                            <div className="flex gap-1">
+                                                <Icons.DollarSign size={16} />
+                                                <Icons.CreditCard size={16} />
+                                            </div>
+                                            <span className="font-semibold text-xs">Mixto</span>
+                                        </button>
+                                    </div>
+                                </div>
+
+                                {paymentMethod === 'cash' && (
+                                    <div>
+                                        <label className="block text-sm font-medium mb-2">Monto Recibido</label>
+                                        <input
+                                            type="number"
+                                            step="0.01"
+                                            value={amountCash}
+                                            onChange={(e) => setAmountCash(e.target.value)}
+                                            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500"
+                                            placeholder="0.00"
+                                        />
+                                    </div>
+                                )}
+
+                                {paymentMethod === 'mixed' && (
+                                    <div className="space-y-3">
+                                        <div>
+                                            <label className="block text-sm font-medium mb-2">Efectivo</label>
+                                            <input
+                                                type="number"
+                                                step="0.01"
+                                                value={amountCash}
+                                                onChange={(e) => setAmountCash(e.target.value)}
+                                                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500"
+                                                placeholder="0.00"
+                                            />
+                                        </div>
+                                        <div>
+                                            <label className="block text-sm font-medium mb-2">Transferencia</label>
+                                            <input
+                                                type="number"
+                                                step="0.01"
+                                                value={amountTransfer}
+                                                onChange={(e) => setAmountTransfer(e.target.value)}
+                                                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 bg-gray-50"
+                                                placeholder="0.00"
+                                                readOnly={amountCash !== ''}
+                                            />
+                                            {amountCash !== '' && (
+                                                <p className="text-xs text-gray-500 mt-1">
+                                                    * La transferencia se calcula automáticamente
+                                                </p>
+                                            )}
+                                        </div>
+                                    </div>
+                                )}
+
+                                <div className="bg-gray-50 rounded-lg p-4">
+                                    <div className="flex justify-between mb-2">
+                                        <span>Total:</span>
+                                        <span className="font-bold">{Formatters.currency(total)}</span>
+                                    </div>
+                                    {paymentMethod === 'cash' && amountCash && (
+                                        <>
+                                            <div className="flex justify-between mb-2">
+                                                <span>Recibido:</span>
+                                                <span className="font-bold">{Formatters.currency(totalReceived)}</span>
+                                            </div>
+                                            <div className="flex justify-between text-lg">
+                                                <span>Cambio:</span>
+                                                <span className={`font-bold ${change >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                                                    {Formatters.currency(Math.max(0, change))}
+                                                </span>
+                                            </div>
+                                        </>
+                                    )}
+                                    {paymentMethod === 'mixed' && (
+                                        <>
+                                            <div className="flex justify-between mb-2">
+                                                <span>Efectivo:</span>
+                                                <span className="font-bold">{Formatters.currency(cashAmount)}</span>
+                                            </div>
+                                            <div className="flex justify-between mb-2">
+                                                <span>Transferencia:</span>
+                                                <span className="font-bold">{Formatters.currency(transferAmount)}</span>
+                                            </div>
+                                            <div className="flex justify-between text-lg border-t pt-2 mt-2">
+                                                <span>Total Recibido:</span>
+                                                <span className={`font-bold ${(cashAmount + transferAmount) >= total ? 'text-green-600' : 'text-red-600'}`}>
+                                                    {Formatters.currency(cashAmount + transferAmount)}
+                                                </span>
+                                            </div>
+                                        </>
+                                    )}
+                                </div>
+
+                                <div className="flex gap-3">
+                                    <Button variant="secondary" onClick={onClose} fullWidth>
+                                        Cancelar
+                                    </Button>
+                                    <Button 
+                                        variant="success" 
+                                        onClick={handleConfirm} 
+                                        fullWidth
+                                        icon={<Icons.Check size={20} />}
+                                    >
+                                        Confirmar
+                                    </Button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        // ============================================================================
+        // COMPONENTE: RECIBO TÉRMICO
+        // ============================================================================
+        const ThermalReceipt = ({ sale, business }) => {
+            return (
+                <div className="thermal-receipt">
+                    <div className="text-center mb-4">
+                        {business.logoType === 'emoji' ? (
+                            <div className="text-4xl mb-2">{business.logo}</div>
+                        ) : (
+                            <img src={business.logo} alt="Logo" className="w-16 h-16 mx-auto mb-2" />
+                        )}
+                        <div className="font-bold text-lg">{business.name}</div>
+                        <div className="text-xs">================================</div>
+                    </div>
+
+                    <div className="text-xs mb-3">
+                        <div>Fecha: {Formatters.date(sale.date)}</div>
+                        <div>Hora: {sale.time}</div>
+                        <div>Cajero: {sale.cashier}</div>
+                        <div>Cliente: {sale.customerName}</div>
+                        <div className="border-t border-dashed mt-2 pt-2">Ticket #{sale.id}</div>
+                    </div>
+
+                    <div className="text-xs mb-3">
+                        <div className="border-t border-dashed pt-2">
+                            {sale.items.map((item, index) => (
+                                <div key={index} className="mb-2">
+                                    <div className="flex justify-between">
+                                        <span>{item.emoji} {item.name}</span>
+                                    </div>
+                                    <div className="flex justify-between pl-4">
+                                        <span>{item.quantity} x {Formatters.currency(item.price)}</span>
+                                        <span>{Formatters.currency(item.price * item.quantity)}</span>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+
+                    <div className="text-xs border-t border-dashed pt-2">
+                        <div className="flex justify-between font-bold text-base">
+                            <span>TOTAL:</span>
+                            <span>{Formatters.currency(sale.total)}</span>
+                        </div>
+                        <div className="flex justify-between mt-1">
+                            <span>Método de Pago:</span>
+                            <span>
+                                {sale.paymentMethod === 'cash' ? 'Efectivo' : 
+                                 sale.paymentMethod === 'card' ? 'Tarjeta' : 
+                                 sale.paymentMethod === 'mixed' ? 'Mixto' : 'N/A'}
+                            </span>
+                        </div>
+                        {sale.paymentMethod === 'cash' && (
+                            <>
+                                <div className="flex justify-between">
+                                    <span>Recibido:</span>
+                                    <span>{Formatters.currency(sale.amountReceived)}</span>
+                                </div>
+                                <div className="flex justify-between">
+                                    <span>Cambio:</span>
+                                    <span>{Formatters.currency(sale.change)}</span>
+                                </div>
+                            </>
+                        )}
+                        {sale.paymentMethod === 'mixed' && (
+                            <>
+                                <div className="flex justify-between">
+                                    <span>Efectivo:</span>
+                                    <span>{Formatters.currency(sale.amountCash)}</span>
+                                </div>
+                                <div className="flex justify-between">
+                                    <span>Transferencia:</span>
+                                    <span>{Formatters.currency(sale.amountTransfer)}</span>
+                                </div>
+                            </>
+                        )}
+                        {sale.cancelled && (
+                            <div className="text-center mt-2 font-bold text-red-600">
+                                *** VENTA ANULADA ***
+                            </div>
+                        )}
+                    </div>
+
+                    <div className="text-center text-xs mt-4 border-t border-dashed pt-3">
+                        <div>¡Gracias por su compra!</div>
+                        <div className="mt-2">www.mirestaurante.com</div>
+                    </div>
+                </div>
+            );
+        };
+
+        // ============================================================================
+        // COMPONENTE: MÓDULO DE REPORTES
+        // ============================================================================
+        const ReportsModule = () => {
+            const { sales, setSales, products, setProducts, currentUser } = useContext(AppContext);
+            const [dateFilter, setDateFilter] = useState('today');
+            const [showCancelled, setShowCancelled] = useState(false);
+            const [selectedSale, setSelectedSale] = useState(null);
+            const [showCancelModal, setShowCancelModal] = useState(false);
+            const [showSaleDetails, setShowSaleDetails] = useState(false);
+
+            // Filtrar ventas basado en el filtro de fecha y si mostramos anuladas o no
+            const filterSales = () => {
+                const now = new Date();
+                const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+
+                return sales.filter(sale => {
+                    // No mostrar ventas eliminadas permanentemente
+                    if (sale.deleted) return false;
+                    
+                    // Filtrar por estado (anuladas o no)
+                    if (!showCancelled && sale.cancelled) return false;
+                    
+                    // Filtrar por fecha
+                    const saleDate = new Date(sale.date);
+                    switch (dateFilter) {
+                        case 'today':
+                            return saleDate >= today;
+                        case 'week':
+                            const weekAgo = new Date(today);
+                            weekAgo.setDate(weekAgo.getDate() - 7);
+                            return saleDate >= weekAgo;
+                        case 'month':
+                            const monthAgo = new Date(today);
+                            monthAgo.setMonth(monthAgo.getMonth() - 1);
+                            return saleDate >= monthAgo;
+                        default:
+                            return true;
+                    }
+                });
+            };
+
+            const filteredSales = filterSales();
+            const totalSales = filteredSales.reduce((sum, sale) => sum + sale.total, 0);
+            const totalTransactions = filteredSales.length;
+
+            const handleCancelSale = (sale) => {
+                setSelectedSale(sale);
+                setShowCancelModal(true);
+            };
+
+            const confirmCancelSale = () => {
+                if (selectedSale) {
+                    // Marcar venta como cancelada con información detallada
+                    setSales(sales.map(s => 
+                        s.id === selectedSale.id 
+                            ? { 
+                                ...s, 
+                                cancelled: true, 
+                                cancelledAt: new Date().toISOString(), 
+                                cancelledBy: currentUser?.name,
+                                cancellationReason: 'Anulación manual',
+                                originalTotal: s.total,
+                                cancelledTotal: 0
+                            }
+                            : s
+                    ));
+
+                    // Devolver stock de los productos
+                    selectedSale.items.forEach(item => {
+                        setProducts(products.map(p =>
+                            p.id === item.id
+                                ? { ...p, stock: p.stock + item.quantity }
+                                : p
+                        ));
+                    });
+
+                    alert('Venta anulada exitosamente. El stock ha sido restaurado.');
+                    setShowCancelModal(false);
+                    setSelectedSale(null);
+                }
+            };
+
+            const handleViewDetails = (sale) => {
+                setSelectedSale(sale);
+                setShowSaleDetails(true);
+            };
+
+            return (
+                <div className="space-y-6">
+                    <div className="bg-white rounded-xl shadow-md p-4 sm:p-6">
+                        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
+                            <h2 className="text-xl sm:text-2xl font-bold">Reportes de Ventas</h2>
+                            <div className="flex gap-2">
+                                <select
+                                    value={dateFilter}
+                                    onChange={(e) => setDateFilter(e.target.value)}
+                                    className="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500"
+                                >
+                                    <option value="today">Hoy</option>
+                                    <option value="week">Última Semana</option>
+                                    <option value="month">Último Mes</option>
+                                    <option value="all">Todo</option>
+                                </select>
+                                <button
+                                    onClick={() => setShowCancelled(!showCancelled)}
+                                    className={`px-4 py-2 rounded-lg border-2 transition ${
+                                        showCancelled 
+                                            ? 'border-orange-500 bg-orange-50 text-orange-700' 
+                                            : 'border-gray-300 hover:bg-gray-50'
+                                    }`}
+                                >
+                                    {showCancelled ? 'Ocultar Anuladas' : 'Mostrar Anuladas'}
+                                </button>
+                            </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+                            <div className="bg-orange-50 rounded-lg p-4">
+                                <div className="text-sm text-gray-600 mb-1">
+                                    {showCancelled ? 'Total (incluye anuladas)' : 'Total Ventas'}
+                                </div>
+                                <div className="text-2xl font-bold text-orange-600">{Formatters.currency(totalSales)}</div>
+                            </div>
+                            <div className="bg-blue-50 rounded-lg p-4">
+                                <div className="text-sm text-gray-600 mb-1">Transacciones</div>
+                                <div className="text-2xl font-bold text-blue-600">{totalTransactions}</div>
+                            </div>
+                            <div className="bg-green-50 rounded-lg p-4">
+                                <div className="text-sm text-gray-600 mb-1">Ticket Promedio</div>
+                                <div className="text-2xl font-bold text-green-600">
+                                    {Formatters.currency(totalTransactions > 0 ? totalSales / totalTransactions : 0)}
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="overflow-x-auto">
+                            <table className="w-full">
+                                <thead>
+                                    <tr className="border-b">
+                                        <th className="text-left py-3 px-2">ID</th>
+                                        <th className="text-left py-3 px-2">Fecha</th>
+                                        <th className="text-left py-3 px-2">Hora</th>
+                                        <th className="text-left py-3 px-2">Cliente</th>
+                                        <th className="text-left py-3 px-2">Cajero</th>
+                                        <th className="text-right py-3 px-2">Total</th>
+                                        <th className="text-left py-3 px-2">Método</th>
+                                        <th className="text-center py-3 px-2">Estado</th>
+                                        <th className="text-center py-3 px-2">Acciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {filteredSales.length === 0 ? (
+                                        <tr>
+                                            <td colSpan="9" className="text-center py-8 text-gray-500">
+                                                No hay ventas en este período
+                                            </td>
+                                        </tr>
+                                    ) : (
+                                        filteredSales.map(sale => (
+                                            <tr 
+                                                key={sale.id} 
+                                                className={`border-b hover:bg-gray-50 ${
+                                                    sale.cancelled ? 'bg-red-50/30' : ''
+                                                }`}
+                                            >
+                                                <td className="py-3 px-2 text-sm">#{sale.id}</td>
+                                                <td className="py-3 px-2 text-sm">{Formatters.date(sale.date)}</td>
+                                                <td className="py-3 px-2 text-sm">{sale.time}</td>
+                                                <td className="py-3 px-2 text-sm">{sale.customerName}</td>
+                                                <td className="py-3 px-2 text-sm">{sale.cashier}</td>
+                                                <td className="py-3 px-2 text-sm text-right font-semibold">
+                                                    <span className={sale.cancelled ? 'line-through text-gray-500' : ''}>
+                                                        {Formatters.currency(sale.total)}
+                                                    </span>
+                                                </td>
+                                                <td className="py-3 px-2 text-sm">
+                                                    {sale.paymentMethod === 'cash' ? 'Efectivo' : 
+                                                     sale.paymentMethod === 'card' ? 'Tarjeta' : 
+                                                     sale.paymentMethod === 'mixed' ? 'Mixto' : 'N/A'}
+                                                </td>
+                                                <td className="py-3 px-2 text-center">
+                                                    {sale.cancelled ? (
+                                                        <span className="badge-cancelled" title={`Anulado por: ${sale.cancelledBy || 'N/A'}`}>
+                                                            Anulado
+                                                        </span>
+                                                    ) : (
+                                                        <span className="badge-active">Activo</span>
+                                                    )}
+                                                </td>
+                                                <td className="py-3 px-2">
+                                                    <div className="flex justify-center gap-2">
+                                                        <button
+                                                            onClick={() => handleViewDetails(sale)}
+                                                            className="touch-target p-2 bg-blue-100 text-blue-600 rounded hover:bg-blue-200"
+                                                            title="Ver Detalles"
+                                                        >
+                                                            <Icons.FileText size={16} />
+                                                        </button>
+                                                        {/* Permitir anular tanto a admin como a cajero */}
+                                                        {!sale.cancelled && (
+                                                            <button
+                                                                onClick={() => handleCancelSale(sale)}
+                                                                className="touch-target p-2 bg-red-100 text-red-600 rounded hover:bg-red-200"
+                                                                title="Anular Pedido"
+                                                            >
+                                                                <Icons.Ban size={16} />
+                                                            </button>
+                                                        )}
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        ))
+                                    )}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    {/* Modal de Confirmación de Anulación */}
+                    {showCancelModal && selectedSale && (
+                        <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50 modal-overlay">
+                            <div className="bg-white rounded-xl shadow-2xl w-full max-w-md">
+                                <div className="p-6">
+                                    <div className="flex items-center gap-3 mb-4">
+                                        <div className="p-3 bg-red-100 rounded-full">
+                                            <Icons.Ban size={24} className="text-red-600" />
+                                        </div>
+                                        <h3 className="text-xl font-bold">Anular Venta</h3>
+                                    </div>
+
+                                    <div className="mb-6">
+                                        <p className="text-gray-700 mb-4">
+                                            ¿Estás seguro de que deseas anular esta venta?
+                                        </p>
+                                        <div className="bg-gray-50 rounded-lg p-4 space-y-2 text-sm">
+                                            <div className="flex justify-between">
+                                                <span className="text-gray-600">Ticket:</span>
+                                                <span className="font-semibold">#{selectedSale.id}</span>
+                                            </div>
+                                            <div className="flex justify-between">
+                                                <span className="text-gray-600">Cliente:</span>
+                                                <span className="font-semibold">{selectedSale.customerName}</span>
+                                            </div>
+                                            <div className="flex justify-between">
+                                                <span className="text-gray-600">Total:</span>
+                                                <span className="font-semibold">{Formatters.currency(selectedSale.total)}</span>
+                                            </div>
+                                            <div className="flex justify-between">
+                                                <span className="text-gray-600">Fecha:</span>
+                                                <span className="font-semibold">{Formatters.date(selectedSale.date)} {selectedSale.time}</span>
+                                            </div>
+                                        </div>
+                                        <div className="mt-4 p-3 bg-yellow-50 border border-yellow-200 rounded-lg text-sm text-yellow-800">
+                                            ⚠️ Esta acción devolverá el stock de los productos vendidos y la venta quedará registrada como ANULADA.
+                                        </div>
+                                    </div>
+
+                                    <div className="flex gap-3">
+                                        <Button 
+                                            variant="secondary" 
+                                            onClick={() => {
+                                                setShowCancelModal(false);
+                                                setSelectedSale(null);
+                                            }} 
+                                            fullWidth
+                                        >
+                                            Cancelar
+                                        </Button>
+                                        <Button 
+                                            variant="danger" 
+                                            onClick={confirmCancelSale}
+                                            fullWidth
+                                            icon={<Icons.Ban size={20} />}
+                                        >
+                                            Anular Venta
+                                        </Button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* Modal de Detalles de Venta */}
+                    {showSaleDetails && selectedSale && (
+                        <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50 modal-overlay">
+                            <div className="bg-white rounded-xl shadow-2xl w-full max-w-2xl modal-content">
+                                <div className="p-6">
+                                    <div className="flex justify-between items-center mb-6">
+                                        <h3 className="text-xl font-bold">Detalles de la Venta #{selectedSale.id}</h3>
+                                        <button 
+                                            onClick={() => {
+                                                setShowSaleDetails(false);
+                                                setSelectedSale(null);
+                                            }} 
+                                            className="touch-target p-2 hover:bg-gray-100 rounded-lg"
+                                        >
+                                            <Icons.X size={24} />
+                                        </button>
+                                    </div>
+
+                                    <div className="space-y-4">
+                                        <div className="grid grid-cols-2 gap-4 bg-gray-50 p-4 rounded-lg">
+                                            <div>
+                                                <p className="text-sm text-gray-600">Fecha y Hora</p>
+                                                <p className="font-semibold">{Formatters.date(selectedSale.date)} {selectedSale.time}</p>
+                                            </div>
+                                            <div>
+                                                <p className="text-sm text-gray-600">Cliente</p>
+                                                <p className="font-semibold">{selectedSale.customerName}</p>
+                                            </div>
+                                            <div>
+                                                <p className="text-sm text-gray-600">Cajero</p>
+                                                <p className="font-semibold">{selectedSale.cashier}</p>
+                                            </div>
+                                            <div>
+                                                <p className="text-sm text-gray-600">Método de Pago</p>
+                                                <p className="font-semibold">
+                                                    {selectedSale.paymentMethod === 'cash' ? 'Efectivo' : 
+                                                     selectedSale.paymentMethod === 'card' ? 'Tarjeta' : 
+                                                     selectedSale.paymentMethod === 'mixed' ? 'Mixto' : 'N/A'}
+                                                </p>
+                                            </div>
+                                            {selectedSale.cancelled && (
+                                                <>
+                                                    <div>
+                                                        <p className="text-sm text-gray-600">Anulado por</p>
+                                                        <p className="font-semibold text-red-600">{selectedSale.cancelledBy || 'N/A'}</p>
+                                                    </div>
+                                                    <div>
+                                                        <p className="text-sm text-gray-600">Fecha Anulación</p>
+                                                        <p className="font-semibold text-red-600">
+                                                            {selectedSale.cancelledAt ? Formatters.date(selectedSale.cancelledAt) : 'N/A'}
+                                                        </p>
+                                                    </div>
+                                                </>
+                                            )}
+                                        </div>
+
+                                        <div>
+                                            <h4 className="font-semibold mb-3">Productos</h4>
+                                            <div className="space-y-2">
+                                                {selectedSale.items.map((item, index) => (
+                                                    <div key={index} className="flex justify-between items-center p-2 bg-gray-50 rounded">
+                                                        <div className="flex items-center gap-2">
+                                                            <span className="text-2xl">{item.emoji}</span>
+                                                            <div>
+                                                                <p className="font-medium">{item.name}</p>
+                                                                <p className="text-sm text-gray-600">
+                                                                    {item.quantity} x {Formatters.currency(item.price)}
+                                                                </p>
+                                                            </div>
+                                                        </div>
+                                                        <p className="font-semibold">
+                                                            {Formatters.currency(item.price * item.quantity)}
+                                                        </p>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        </div>
+
+                                        <div className="border-t pt-4">
+                                            <div className="flex justify-between items-center text-lg">
+                                                <span className="font-bold">Total:</span>
+                                                <span className={`font-bold ${selectedSale.cancelled ? 'line-through text-gray-500' : 'text-orange-600'}`}>
+                                                    {Formatters.currency(selectedSale.total)}
+                                                </span>
+                                            </div>
+                                            
+                                            {selectedSale.paymentMethod === 'cash' && (
+                                                <>
+                                                    <div className="flex justify-between text-sm mt-2">
+                                                        <span>Recibido:</span>
+                                                        <span>{Formatters.currency(selectedSale.amountReceived)}</span>
+                                                    </div>
+                                                    <div className="flex justify-between text-sm">
+                                                        <span>Cambio:</span>
+                                                        <span>{Formatters.currency(selectedSale.change)}</span>
+                                                    </div>
+                                                </>
+                                            )}
+                                            
+                                            {selectedSale.paymentMethod === 'mixed' && (
+                                                <>
+                                                    <div className="flex justify-between text-sm mt-2">
+                                                        <span>Efectivo:</span>
+                                                        <span>{Formatters.currency(selectedSale.amountCash)}</span>
+                                                    </div>
+                                                    <div className="flex justify-between text-sm">
+                                                        <span>Transferencia:</span>
+                                                        <span>{Formatters.currency(selectedSale.amountTransfer)}</span>
+                                                    </div>
+                                                </>
+                                            )}
+                                        </div>
+
+                                        <div className="flex justify-end gap-3 mt-6">
+                                            <Button
+                                                variant="info"
+                                                icon={<Icons.Printer size={20} />}
+                                                onClick={() => {
+                                                    window.print();
+                                                }}
+                                            >
+                                                Imprimir
+                                            </Button>
+                                            <Button
+                                                variant="secondary"
+                                                onClick={() => {
+                                                    setShowSaleDetails(false);
+                                                    setSelectedSale(null);
+                                                }}
+                                            >
+                                                Cerrar
+                                            </Button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            );
+        };
+
+        // ============================================================================
+        // COMPONENTE: MÓDULO DE DASHBOARD
+        // ============================================================================
+        const DashboardModule = () => {
+            const { sales, products, businessName, businessLogo, logoType } = useContext(AppContext);
+            const [dateRange, setDateRange] = useState('today');
+            const [showCutReport, setShowCutReport] = useState(false);
+
+            // Filtrar ventas por rango de fecha
+            const getFilteredSales = () => {
+                const now = new Date();
+                const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+
+                return sales.filter(sale => {
+                    if (sale.deleted || sale.cancelled) return false; // No incluir anuladas ni eliminadas
+                    const saleDate = new Date(sale.date);
+                    switch (dateRange) {
+                        case 'today':
+                            return saleDate >= today;
+                        case 'week':
+                            const weekAgo = new Date(today);
+                            weekAgo.setDate(weekAgo.getDate() - 7);
+                            return saleDate >= weekAgo;
+                        case 'month':
+                            const monthAgo = new Date(today);
+                            monthAgo.setMonth(monthAgo.getMonth() - 1);
+                            return saleDate >= monthAgo;
+                        default:
+                            return true;
+                    }
+                });
+            };
+
+            const filteredSales = getFilteredSales();
+
+            // Calcular totales por producto
+            const productSales = useMemo(() => {
+                const salesMap = new Map();
+
+                // Inicializar con todos los productos activos
+                products.filter(p => !p.deleted).forEach(product => {
+                    salesMap.set(product.id, {
+                        id: product.id,
+                        name: product.name,
+                        emoji: product.emoji,
+                        category: product.category,
+                        quantity: 0,
+                        revenue: 0,
+                        price: product.price
+                    });
+                });
+
+                // Sumar ventas
+                filteredSales.forEach(sale => {
+                    sale.items.forEach(item => {
+                        const product = salesMap.get(item.id);
+                        if (product) {
+                            product.quantity += item.quantity;
+                            product.revenue += item.price * item.quantity;
+                        } else {
+                            // Producto que pudo haber sido eliminado, lo agregamos
+                            salesMap.set(item.id, {
+                                id: item.id,
+                                name: item.name,
+                                emoji: item.emoji,
+                                category: item.category || 'Sin categoría',
+                                quantity: item.quantity,
+                                revenue: item.price * item.quantity,
+                                price: item.price
+                            });
+                        }
+                    });
+                });
+
+                // Convertir a array y ordenar por cantidad vendida
+                return Array.from(salesMap.values())
+                    .filter(p => p.quantity > 0) // Solo mostrar productos con ventas
+                    .sort((a, b) => b.quantity - a.quantity);
+            }, [filteredSales, products]);
+
+            // Calcular totales generales
+            const totalRevenue = filteredSales.reduce((sum, sale) => sum + sale.total, 0);
+            const totalTransactions = filteredSales.length;
+            const averageTicket = totalTransactions > 0 ? totalRevenue / totalTransactions : 0;
+
+            // Preparar datos para el reporte de corte
+            const cutReportData = {
+                date: new Date().toISOString(),
+                range: dateRange,
+                totalRevenue,
+                totalTransactions,
+                averageTicket,
+                productSales,
+                businessName,
+                businessLogo,
+                logoType
+            };
+
+            return (
+                <div className="space-y-6">
+                    <div className="bg-white rounded-xl shadow-md p-4 sm:p-6">
+                        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
+                            <h2 className="text-xl sm:text-2xl font-bold">Dashboard de Ventas</h2>
+                            <div className="flex gap-2">
+                                <select
+                                    value={dateRange}
+                                    onChange={(e) => setDateRange(e.target.value)}
+                                    className="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500"
+                                >
+                                    <option value="today">Hoy</option>
+                                    <option value="week">Última Semana</option>
+                                    <option value="month">Último Mes</option>
+                                    <option value="all">Todo</option>
+                                </select>
+                                <Button
+                                    variant="info"
+                                    icon={<Icons.Printer size={20} />}
+                                    onClick={() => setShowCutReport(true)}
+                                >
+                                    Corte de Caja
+                                </Button>
+                            </div>
+                        </div>
+
+                        {/* Tarjetas de resumen */}
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+                            <div className="bg-orange-50 rounded-lg p-4">
+                                <div className="text-sm text-gray-600 mb-1">Ingresos Totales</div>
+                                <div className="text-2xl font-bold text-orange-600">{Formatters.currency(totalRevenue)}</div>
+                            </div>
+                            <div className="bg-blue-50 rounded-lg p-4">
+                                <div className="text-sm text-gray-600 mb-1">Transacciones</div>
+                                <div className="text-2xl font-bold text-blue-600">{totalTransactions}</div>
+                            </div>
+                            <div className="bg-green-50 rounded-lg p-4">
+                                <div className="text-sm text-gray-600 mb-1">Ticket Promedio</div>
+                                <div className="text-2xl font-bold text-green-600">{Formatters.currency(averageTicket)}</div>
+                            </div>
+                        </div>
+
+                        {/* Tabla de productos vendidos */}
+                        <div>
+                            <h3 className="text-lg font-semibold mb-4">Productos más vendidos</h3>
+                            <div className="overflow-x-auto">
+                                <table className="w-full">
+                                    <thead>
+                                        <tr className="border-b">
+                                            <th className="text-left py-3 px-2">Producto</th>
+                                            <th className="text-left py-3 px-2">Categoría</th>
+                                            <th className="text-right py-3 px-2">Cantidad</th>
+                                            <th className="text-right py-3 px-2">Precio Unit.</th>
+                                            <th className="text-right py-3 px-2">Ingreso</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {productSales.length === 0 ? (
+                                            <tr>
+                                                <td colSpan="5" className="text-center py-8 text-gray-500">
+                                                    No hay ventas en este período
+                                                </td>
+                                            </tr>
+                                        ) : (
+                                            productSales.map(product => (
+                                                <tr key={product.id} className="border-b hover:bg-gray-50">
+                                                    <td className="py-3 px-2">
+                                                        <div className="flex items-center gap-2">
+                                                            <span className="text-2xl">{product.emoji}</span>
+                                                            <span className="font-medium">{product.name}</span>
+                                                        </div>
+                                                    </td>
+                                                    <td className="py-3 px-2">{product.category}</td>
+                                                    <td className="py-3 px-2 text-right font-semibold">{product.quantity}</td>
+                                                    <td className="py-3 px-2 text-right">{Formatters.currency(product.price)}</td>
+                                                    <td className="py-3 px-2 text-right font-semibold text-green-600">
+                                                        {Formatters.currency(product.revenue)}
+                                                    </td>
+                                                </tr>
+                                            ))
+                                        )}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Modal de Reporte de Corte */}
+                    {showCutReport && (
+                        <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
+                            <div className="bg-white rounded-xl shadow-2xl w-full max-w-md modal-content">
+                                <div className="p-4 sm:p-6 no-print">
+                                    <div className="flex justify-between items-center mb-4">
+                                        <h3 className="text-xl font-bold">Corte de Caja</h3>
+                                        <button
+                                            onClick={() => setShowCutReport(false)}
+                                            className="touch-target p-2 hover:bg-gray-100 rounded-lg"
+                                        >
+                                            <Icons.X size={24} />
+                                        </button>
+                                    </div>
+
+                                    <div className="thermal-receipt">
+                                        <div className="text-center mb-4">
+                                            {logoType === 'emoji' ? (
+                                                <div className="text-4xl mb-2">{businessLogo}</div>
+                                            ) : (
+                                                <img src={businessLogo} alt="Logo" className="w-16 h-16 mx-auto mb-2" />
+                                            )}
+                                            <div className="font-bold text-lg">{businessName}</div>
+                                            <div className="text-xs">================================</div>
+                                        </div>
+
+                                        <div className="text-xs mb-3">
+                                            <div>Fecha: {Formatters.date(new Date())}</div>
+                                            <div>Hora: {Formatters.time(new Date())}</div>
+                                            <div>Período: {
+                                                dateRange === 'today' ? 'Hoy' :
+                                                dateRange === 'week' ? 'Última Semana' :
+                                                dateRange === 'month' ? 'Último Mes' : 'Todo'
+                                            }</div>
+                                            <div className="border-t border-dashed mt-2 pt-2">Resumen de Ventas</div>
+                                        </div>
+
+                                        <div className="text-xs mb-3">
+                                            <div className="flex justify-between">
+                                                <span>Ingresos Totales:</span>
+                                                <span className="font-bold">{Formatters.currency(totalRevenue)}</span>
+                                            </div>
+                                            <div className="flex justify-between">
+                                                <span>Transacciones:</span>
+                                                <span>{totalTransactions}</span>
+                                            </div>
+                                            <div className="flex justify-between">
+                                                <span>Ticket Promedio:</span>
+                                                <span>{Formatters.currency(averageTicket)}</span>
+                                            </div>
+                                        </div>
+
+                                        <div className="text-xs mb-3">
+                                            <div className="border-t border-dashed pt-2 font-bold">PRODUCTOS VENDIDOS</div>
+                                            {productSales.map(product => (
+                                                <div key={product.id} className="mt-2">
+                                                    <div className="flex justify-between">
+                                                        <span>{product.emoji} {product.name}</span>
+                                                        <span>{product.quantity} uni.</span>
+                                                    </div>
+                                                    <div className="flex justify-between pl-4 text-gray-600">
+                                                        <span>{Formatters.currency(product.price)} c/u</span>
+                                                        <span>{Formatters.currency(product.revenue)}</span>
+                                                    </div>
+                                                </div>
+                                            ))}
+                                        </div>
+
+                                        <div className="text-center text-xs mt-4 border-t border-dashed pt-3">
+                                            <div>¡Gracias por su preferencia!</div>
+                                            <div className="mt-2">www.mirestaurante.com</div>
+                                        </div>
+                                    </div>
+
+                                    <div className="flex gap-3 mt-4">
+                                        <Button
+                                            variant="info"
+                                            icon={<Icons.Printer size={20} />}
+                                            onClick={() => window.print()}
+                                            fullWidth
+                                        >
+                                            Imprimir
+                                        </Button>
+                                        <Button
+                                            variant="secondary"
+                                            onClick={() => setShowCutReport(false)}
+                                            fullWidth
+                                        >
+                                            Cerrar
+                                        </Button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            );
+        };
+
+        // ============================================================================
+        // COMPONENTE: MÓDULO DE INVENTARIO
+        // ============================================================================
+        const InventoryModule = () => {
+            const { products, setProducts, categories } = useContext(AppContext);
+            const [showProductModal, setShowProductModal] = useState(false);
+            const [editingProduct, setEditingProduct] = useState(null);
+            const [showDeletedProducts, setShowDeletedProducts] = useState(false);
+
+            const handleDeleteProduct = (productId) => {
+                if (confirm('¿Estás seguro de que deseas eliminar este producto? El producto se marcará como eliminado pero no se perderá el registro.')) {
+                    setProducts(products.map(p => 
+                        p.id === productId ? { ...p, deleted: true, deletedAt: new Date().toISOString() } : p
+                    ));
+                }
+            };
+
+            const handleRestoreProduct = (productId) => {
+                if (confirm('¿Deseas restaurar este producto?')) {
+                    setProducts(products.map(p => 
+                        p.id === productId ? { ...p, deleted: false, deletedAt: null } : p
+                    ));
+                }
+            };
+
+            const handlePermanentDelete = (productId) => {
+                if (confirm('⚠️ ADVERTENCIA: Esto eliminará permanentemente el producto. Esta acción no se puede deshacer. ¿Continuar?')) {
+                    setProducts(products.filter(p => p.id !== productId));
+                }
+            };
+
+            const displayProducts = showDeletedProducts 
+                ? products.filter(p => p.deleted) 
+                : products.filter(p => !p.deleted);
+
+            return (
+                <div className="space-y-6">
+                    <div className="bg-white rounded-xl shadow-md p-4 sm:p-6">
+                        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
+                            <h2 className="text-xl sm:text-2xl font-bold">Gestión de Inventario</h2>
+                            <div className="flex gap-2 flex-wrap">
+                                <Button
+                                    variant={showDeletedProducts ? "secondary" : "info"}
+                                    onClick={() => setShowDeletedProducts(!showDeletedProducts)}
+                                    icon={<Icons.Archive size={20} />}
+                                >
+                                    {showDeletedProducts ? 'Ver Activos' : 'Ver Eliminados'}
+                                </Button>
+                                <Button
+                                    variant="primary"
+                                    onClick={() => {
+                                        setEditingProduct(null);
+                                        setShowProductModal(true);
+                                    }}
+                                    icon={<Icons.Plus size={20} />}
+                                >
+                                    Nuevo Producto
+                                </Button>
+                            </div>
+                        </div>
+
+                        <div className="overflow-x-auto">
+                            <table className="w-full">
+                                <thead>
+                                    <tr className="border-b">
+                                        <th className="text-left py-3 px-2">Producto</th>
+                                        <th className="text-left py-3 px-2">Categoría</th>
+                                        <th className="text-right py-3 px-2">Precio</th>
+                                        <th className="text-right py-3 px-2">Stock</th>
+                                        <th className="text-center py-3 px-2">Estado</th>
+                                        <th className="text-center py-3 px-2">Acciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {displayProducts.length === 0 ? (
+                                        <tr>
+                                            <td colSpan="6" className="text-center py-8 text-gray-500">
+                                                {showDeletedProducts ? 'No hay productos eliminados' : 'No hay productos'}
+                                            </td>
+                                        </tr>
+                                    ) : (
+                                        displayProducts.map(product => (
+                                            <tr key={product.id} className="border-b hover:bg-gray-50">
+                                                <td className="py-3 px-2">
+                                                    <div className="flex items-center gap-2">
+                                                        <span className="text-2xl">{product.emoji}</span>
+                                                        <span className="font-medium">{product.name}</span>
+                                                    </div>
+                                                </td>
+                                                <td className="py-3 px-2">{product.category}</td>
+                                                <td className="py-3 px-2 text-right font-semibold">{Formatters.currency(product.price)}</td>
+                                                <td className="py-3 px-2 text-right">
+                                                    <span className={product.stock < 5 ? 'text-red-600 font-semibold' : ''}>
+                                                        {product.stock}
+                                                    </span>
+                                                </td>
+                                                <td className="py-3 px-2 text-center">
+                                                    {product.deleted ? (
+                                                        <span className="badge-deleted">Eliminado</span>
+                                                    ) : (
+                                                        <span className="badge-active">Activo</span>
+                                                    )}
+                                                </td>
+                                                <td className="py-3 px-2">
+                                                    <div className="flex justify-center gap-2">
+                                                        {!product.deleted ? (
+                                                            <>
+                                                                <button
+                                                                    onClick={() => {
+                                                                        setEditingProduct(product);
+                                                                        setShowProductModal(true);
+                                                                    }}
+                                                                    className="touch-target p-2 bg-blue-100 text-blue-600 rounded hover:bg-blue-200"
+                                                                    title="Editar"
+                                                                >
+                                                                    <Icons.Edit size={16} />
+                                                                </button>
+                                                                <button
+                                                                    onClick={() => handleDeleteProduct(product.id)}
+                                                                    className="touch-target p-2 bg-red-100 text-red-600 rounded hover:bg-red-200"
+                                                                    title="Eliminar"
+                                                                >
+                                                                    <Icons.Trash size={16} />
+                                                                </button>
+                                                            </>
+                                                        ) : (
+                                                            <>
+                                                                <button
+                                                                    onClick={() => handleRestoreProduct(product.id)}
+                                                                    className="touch-target p-2 bg-green-100 text-green-600 rounded hover:bg-green-200"
+                                                                    title="Restaurar"
+                                                                >
+                                                                    <Icons.RefreshCw size={16} />
+                                                                </button>
+                                                                <button
+                                                                    onClick={() => handlePermanentDelete(product.id)}
+                                                                    className="touch-target p-2 bg-red-100 text-red-600 rounded hover:bg-red-200"
+                                                                    title="Eliminar Permanentemente"
+                                                                >
+                                                                    <Icons.X size={16} />
+                                                                </button>
+                                                            </>
+                                                        )}
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        ))
+                                    )}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <ProductModal
+                        isOpen={showProductModal}
+                        onClose={() => {
+                            setShowProductModal(false);
+                            setEditingProduct(null);
+                        }}
+                        product={editingProduct}
+                    />
+                </div>
+            );
+        };
+
+        // ============================================================================
+        // COMPONENTE: MODAL DE PRODUCTO
+        // ============================================================================
+        const ProductModal = ({ isOpen, onClose, product }) => {
+            const { products, setProducts, categories } = useContext(AppContext);
+            const [formData, setFormData] = useState({
+                name: '',
+                price: '',
+                stock: '',
+                category: categories[0] || '',
+                emoji: '🍽️'
+            });
+
+            useEffect(() => {
+                if (product) {
+                    setFormData({
+                        name: product.name,
+                        price: product.price,
+                        stock: product.stock,
+                        category: product.category,
+                        emoji: product.emoji
+                    });
+                } else {
+                    setFormData({
+                        name: '',
+                        price: '',
+                        stock: '',
+                        category: categories[0] || '',
+                        emoji: '🍽️'
+                    });
+                }
+            }, [product, categories]);
+
+            if (!isOpen) return null;
+
+            const handleSubmit = (e) => {
+                e.preventDefault();
+
+                if (product) {
+                    setProducts(products.map(p =>
+                        p.id === product.id
+                            ? { ...p, ...formData, price: parseFloat(formData.price), stock: parseInt(formData.stock) }
+                            : p
+                    ));
+                } else {
+                    const newProduct = {
+                        id: Date.now(),
+                        ...formData,
+                        price: parseFloat(formData.price),
+                        stock: parseInt(formData.stock),
+                        deleted: false
+                    };
+                    setProducts([...products, newProduct]);
+                }
+
+                onClose();
+            };
+
+            return (
+                <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50 modal-overlay">
+                    <div className="bg-white rounded-xl shadow-2xl w-full max-w-2xl modal-content">
+                        <div className="p-4 sm:p-6">
+                            <div className="flex justify-between items-center mb-6">
+                                <h3 className="text-xl font-bold">{product ? 'Editar Producto' : 'Nuevo Producto'}</h3>
+                                <button onClick={onClose} className="touch-target p-2 hover:bg-gray-100 rounded-lg">
+                                    <Icons.X size={24} />
+                                </button>
+                            </div>
+
+                            <form onSubmit={handleSubmit} className="space-y-4">
+                                <div>
+                                    <label className="block text-sm font-medium mb-2">Emoji del Producto</label>
+                                    <div className="mb-3 text-center">
+                                        <span className="text-6xl">{formData.emoji}</span>
+                                    </div>
+                                    <div className="emoji-grid max-h-48 overflow-y-auto border rounded-lg p-2">
+                                        {CONFIG.PRODUCT_EMOJIS.map(emoji => (
+                                            <button
+                                                key={emoji}
+                                                type="button"
+                                                onClick={() => setFormData({ ...formData, emoji })}
+                                                className={`emoji-button ${formData.emoji === emoji ? 'selected' : ''}`}
+                                            >
+                                                {emoji}
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <label className="block text-sm font-medium mb-2">Nombre del Producto</label>
+                                    <input
+                                        type="text"
+                                        value={formData.name}
+                                        onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500"
+                                        required
+                                    />
+                                </div>
+
+                                <div className="grid grid-cols-2 gap-4">
+                                    <div>
+                                        <label className="block text-sm font-medium mb-2">Precio</label>
+                                        <input
+                                            type="number"
+                                            step="0.01"
+                                            value={formData.price}
+                                            onChange={(e) => setFormData({ ...formData, price: e.target.value })}
+                                            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500"
+                                            required
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="block text-sm font-medium mb-2">Stock</label>
+                                        <input
+                                            type="number"
+                                            value={formData.stock}
+                                            onChange={(e) => setFormData({ ...formData, stock: e.target.value })}
+                                            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500"
+                                            required
+                                        />
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <label className="block text-sm font-medium mb-2">Categoría</label>
+                                    <select
+                                        value={formData.category}
+                                        onChange={(e) => setFormData({ ...formData, category: e.target.value })}
+                                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500"
+                                        required
+                                    >
+                                        {categories.map(cat => (
+                                            <option key={cat} value={cat}>{cat}</option>
+                                        ))}
+                                    </select>
+                                </div>
+
+                                <div className="flex gap-3 pt-4">
+                                    <Button type="button" variant="secondary" onClick={onClose} fullWidth>
+                                        Cancelar
+                                    </Button>
+                                    <Button type="submit" variant="success" fullWidth icon={<Icons.Check size={20} />}>
+                                        {product ? 'Actualizar' : 'Crear'}
+                                    </Button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        // ============================================================================
+        // COMPONENTE: MODAL DE USUARIO
+        // ============================================================================
+        const UserModal = ({ isOpen, onClose, user }) => {
+            const { users, setUsers } = useContext(AppContext);
+            const [formData, setFormData] = useState({
+                username: '',
+                password: '',
+                name: '',
+                role: 'cashier'
+            });
+
+            useEffect(() => {
+                if (user) {
+                    setFormData({
+                        username: user.username,
+                        password: user.password,
+                        name: user.name,
+                        role: user.role
+                    });
+                } else {
+                    setFormData({
+                        username: '',
+                        password: '',
+                        name: '',
+                        role: 'cashier'
+                    });
+                }
+            }, [user]);
+
+            if (!isOpen) return null;
+
+            const handleSubmit = (e) => {
+                e.preventDefault();
+
+                if (!formData.username || !formData.password || !formData.name) {
+                    alert('Todos los campos son obligatorios');
+                    return;
+                }
+
+                // Verificar si el username ya existe (solo para nuevos usuarios)
+                if (!user && users.some(u => u.username === formData.username)) {
+                    alert('El nombre de usuario ya existe');
+                    return;
+                }
+
+                if (user) {
+                    // Editar usuario existente
+                    setUsers(users.map(u =>
+                        u.id === user.id
+                            ? { ...u, ...formData }
+                            : u
+                    ));
+                } else {
+                    // Crear nuevo usuario
+                    const newUser = {
+                        id: Date.now(),
+                        ...formData
+                    };
+                    setUsers([...users, newUser]);
+                }
+
+                onClose();
+            };
+
+            return (
+                <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50 modal-overlay">
+                    <div className="bg-white rounded-xl shadow-2xl w-full max-w-md modal-content">
+                        <div className="p-4 sm:p-6">
+                            <div className="flex justify-between items-center mb-6">
+                                <h3 className="text-xl font-bold">{user ? 'Editar Usuario' : 'Nuevo Usuario'}</h3>
+                                <button onClick={onClose} className="touch-target p-2 hover:bg-gray-100 rounded-lg">
+                                    <Icons.X size={24} />
+                                </button>
+                            </div>
+
+                            <form onSubmit={handleSubmit} className="space-y-4">
+                                <div>
+                                    <label className="block text-sm font-medium mb-2">Nombre de Usuario</label>
+                                    <input
+                                        type="text"
+                                        value={formData.username}
+                                        onChange={(e) => setFormData({ ...formData, username: e.target.value })}
+                                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500"
+                                        required
+                                    />
+                                </div>
+
+                                <div>
+                                    <label className="block text-sm font-medium mb-2">Contraseña</label>
+                                    <input
+                                        type="password"
+                                        value={formData.password}
+                                        onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500"
+                                        required
+                                    />
+                                </div>
+
+                                <div>
+                                    <label className="block text-sm font-medium mb-2">Nombre Completo</label>
+                                    <input
+                                        type="text"
+                                        value={formData.name}
+                                        onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500"
+                                        required
+                                    />
+                                </div>
+
+                                <div>
+                                    <label className="block text-sm font-medium mb-2">Rol</label>
+                                    <select
+                                        value={formData.role}
+                                        onChange={(e) => setFormData({ ...formData, role: e.target.value })}
+                                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500"
+                                        required
+                                    >
+                                        <option value="cashier">Cajero</option>
+                                        <option value="admin">Administrador</option>
+                                    </select>
+                                </div>
+
+                                <div className="flex gap-3 pt-4">
+                                    <Button type="button" variant="secondary" onClick={onClose} fullWidth>
+                                        Cancelar
+                                    </Button>
+                                    <Button type="submit" variant="success" fullWidth icon={<Icons.Check size={20} />}>
+                                        {user ? 'Actualizar' : 'Crear'}
+                                    </Button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        // ============================================================================
+        // COMPONENTE: MÓDULO DE AJUSTES (MEJORADO CON ADMINISTRACIÓN DE USUARIOS)
+        // ============================================================================
+        const SettingsModule = () => {
+            const { 
+                businessName, setBusinessName, 
+                businessLogo, setBusinessLogo,
+                logoType, setLogoType,
+                categories, setCategories,
+                products, setProducts,
+                users, setUsers,
+                currentUser,
+                exportData, importData
+            } = useContext(AppContext);
+
+            const [newCategory, setNewCategory] = useState('');
+            const [showUserModal, setShowUserModal] = useState(false);
+            const [editingUser, setEditingUser] = useState(null);
+            const fileInputRef = useRef(null);
+
+            const handleAddCategory = () => {
+                if (newCategory.trim() && !categories.includes(newCategory.trim())) {
+                    const updatedCategories = [...categories, newCategory.trim()];
+                    setCategories(updatedCategories);
+                    setNewCategory('');
+                }
+            };
+
+            const handleRemoveCategory = (category) => {
+                if (confirm(`¿Eliminar la categoría "${category}"?`)) {
+                    // Verificar si hay productos usando esta categoría
+                    const productsInCategory = products.filter(p => p.category === category);
+                    
+                    if (productsInCategory.length > 0) {
+                        const defaultCategory = categories.filter(c => c !== category)[0] || 'Sin Categoría';
+                        if (confirm(`Hay ${productsInCategory.length} producto(s) en esta categoría. Se moverán a "${defaultCategory}". ¿Continuar?`)) {
+                            // Actualizar productos a la categoría por defecto
+                            setProducts(products.map(p => 
+                                p.category === category ? { ...p, category: defaultCategory } : p
+                            ));
+                            // Remover categoría
+                            setCategories(categories.filter(c => c !== category));
+                        }
+                    } else {
+                        setCategories(categories.filter(c => c !== category));
+                    }
+                }
+            };
+
+            const handleDeleteUser = (userId) => {
+                // No permitir eliminar al usuario actual
+                if (userId === currentUser?.id) {
+                    alert('No puedes eliminar tu propio usuario');
+                    return;
+                }
+
+                if (confirm('¿Estás seguro de que deseas eliminar este usuario?')) {
+                    setUsers(users.filter(u => u.id !== userId));
+                }
+            };
+
+            return (
+                <div className="space-y-6">
+                    {/* Configuración del Negocio */}
+                    <div className="bg-white rounded-xl shadow-md p-4 sm:p-6">
+                        <h2 className="text-xl sm:text-2xl font-bold mb-6">Configuración del Negocio</h2>
+
+                        <div className="space-y-6">
+                            <div>
+                                <label className="block text-sm font-medium mb-2">Nombre del Negocio</label>
+                                <input
+                                    type="text"
+                                    value={businessName}
+                                    onChange={(e) => setBusinessName(e.target.value)}
+                                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500"
+                                />
+                            </div>
+
+                            <div>
+                                <label className="block text-sm font-medium mb-2">Logo del Negocio</label>
+                                <div className="flex gap-4 mb-4">
+                                    <button
+                                        onClick={() => setLogoType('emoji')}
+                                        className={`px-4 py-2 rounded-lg border-2 ${logoType === 'emoji' ? 'border-orange-500 bg-orange-50' : 'border-gray-300'}`}
+                                    >
+                                        Emoji
+                                    </button>
+                                    <button
+                                        onClick={() => setLogoType('image')}
+                                        className={`px-4 py-2 rounded-lg border-2 ${logoType === 'image' ? 'border-orange-500 bg-orange-50' : 'border-gray-300'}`}
+                                    >
+                                        Imagen
+                                    </button>
+                                </div>
+
+                                {logoType === 'emoji' ? (
+                                    <div>
+                                        <div className="text-center mb-3">
+                                            <span className="text-6xl">{businessLogo}</span>
+                                        </div>
+                                        <div className="emoji-grid max-h-48 overflow-y-auto border rounded-lg p-2">
+                                            {CONFIG.PRODUCT_EMOJIS.map(emoji => (
+                                                <button
+                                                    key={emoji}
+                                                    onClick={() => setBusinessLogo(emoji)}
+                                                    className={`emoji-button ${businessLogo === emoji ? 'selected' : ''}`}
+                                                >
+                                                    {emoji}
+                                                </button>
+                                            ))}
+                                        </div>
+                                    </div>
+                                ) : (
+                                    <div>
+                                        <input
+                                            type="text"
+                                            value={businessLogo}
+                                            onChange={(e) => setBusinessLogo(e.target.value)}
+                                            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500"
+                                            placeholder="URL de la imagen"
+                                        />
+                                    </div>
+                                )}
+                            </div>
+
+                            <div>
+                                <label className="block text-sm font-medium mb-2">Categorías de Productos</label>
+                                <div className="flex gap-2 mb-3">
+                                    <input
+                                        type="text"
+                                        value={newCategory}
+                                        onChange={(e) => setNewCategory(e.target.value)}
+                                        onKeyPress={(e) => {
+                                            if (e.key === 'Enter') {
+                                                e.preventDefault();
+                                                handleAddCategory();
+                                            }
+                                        }}
+                                        className="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500"
+                                        placeholder="Nueva categoría"
+                                    />
+                                    <Button onClick={handleAddCategory} icon={<Icons.Plus size={20} />}>
+                                        Agregar
+                                    </Button>
+                                </div>
+
+                                <div className="flex flex-wrap gap-2">
+                                    {categories.map(category => (
+                                        <div key={category} className="flex items-center gap-2 bg-gray-100 px-3 py-2 rounded-lg">
+                                            <span>{category}</span>
+                                            <button
+                                                onClick={() => handleRemoveCategory(category)}
+                                                className="text-red-600 hover:text-red-800"
+                                            >
+                                                <Icons.X size={16} />
+                                            </button>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Administración de Usuarios */}
+                    <div className="bg-white rounded-xl shadow-md p-4 sm:p-6">
+                        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
+                            <h2 className="text-xl sm:text-2xl font-bold">Administración de Usuarios</h2>
+                            <Button
+                                variant="primary"
+                                onClick={() => {
+                                    setEditingUser(null);
+                                    setShowUserModal(true);
+                                }}
+                                icon={<Icons.User size={20} />}
+                            >
+                                Nuevo Usuario
+                            </Button>
+                        </div>
+
+                        <div className="overflow-x-auto">
+                            <table className="w-full">
+                                <thead>
+                                    <tr className="border-b">
+                                        <th className="text-left py-3 px-2">Usuario</th>
+                                        <th className="text-left py-3 px-2">Nombre</th>
+                                        <th className="text-left py-3 px-2">Rol</th>
+                                        <th className="text-center py-3 px-2">Acciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {users.map(user => (
+                                        <tr key={user.id} className="border-b hover:bg-gray-50">
+                                            <td className="py-3 px-2 font-medium">{user.username}</td>
+                                            <td className="py-3 px-2">{user.name}</td>
+                                            <td className="py-3 px-2">
+                                                <span className={`px-2 py-1 rounded-full text-xs font-semibold ${
+                                                    user.role === 'admin' 
+                                                        ? 'bg-purple-100 text-purple-800' 
+                                                        : 'bg-blue-100 text-blue-800'
+                                                }`}>
+                                                    {user.role === 'admin' ? 'Administrador' : 'Cajero'}
+                                                </span>
+                                            </td>
+                                            <td className="py-3 px-2">
+                                                <div className="flex justify-center gap-2">
+                                                    <button
+                                                        onClick={() => {
+                                                            setEditingUser(user);
+                                                            setShowUserModal(true);
+                                                        }}
+                                                        className="touch-target p-2 bg-blue-100 text-blue-600 rounded hover:bg-blue-200"
+                                                        title="Editar Usuario"
+                                                    >
+                                                        <Icons.Edit size={16} />
+                                                    </button>
+                                                    {user.id !== currentUser?.id && (
+                                                        <button
+                                                            onClick={() => handleDeleteUser(user.id)}
+                                                            className="touch-target p-2 bg-red-100 text-red-600 rounded hover:bg-red-200"
+                                                            title="Eliminar Usuario"
+                                                        >
+                                                            <Icons.Trash size={16} />
+                                                        </button>
+                                                    )}
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    {/* Respaldo de Datos */}
+                    <div className="bg-white rounded-xl shadow-md p-4 sm:p-6">
+                        <h2 className="text-xl sm:text-2xl font-bold mb-6">Respaldo de Datos</h2>
+
+                        <div className="space-y-4">
+                            <Button
+                                variant="info"
+                                onClick={exportData}
+                                icon={<Icons.Download size={20} />}
+                                fullWidth
+                            >
+                                Exportar Datos
+                            </Button>
+
+                            <div>
+                                <input
+                                    ref={fileInputRef}
+                                    type="file"
+                                    accept=".json"
+                                    onChange={importData}
+                                    className="hidden"
+                                />
+                                <Button
+                                    variant="warning"
+                                    onClick={() => fileInputRef.current?.click()}
+                                    icon={<Icons.Upload size={20} />}
+                                    fullWidth
+                                >
+                                    Importar Datos
+                                </Button>
+                            </div>
+
+                            <div className="p-4 bg-yellow-50 border border-yellow-200 rounded-lg text-sm text-yellow-800">
+                                ⚠️ <strong>Importante:</strong> Los datos se guardan automáticamente en el navegador (localStorage). 
+                                Realiza copias de seguridad regularmente exportando los datos.
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Modal de Usuario */}
+                    <UserModal
+                        isOpen={showUserModal}
+                        onClose={() => {
+                            setShowUserModal(false);
+                            setEditingUser(null);
+                        }}
+                        user={editingUser}
+                    />
+                </div>
+            );
+        };
+
+        // ============================================================================
+        // COMPONENTE PRINCIPAL: APLICACIÓN
+        // ============================================================================
+        const RestaurantApp = () => {
+            const [isLoggedIn, setIsLoggedIn] = useState(false);
+            const [currentUser, setCurrentUser] = useState(null);
+            const [currentView, setCurrentView] = useState('sales');
+
+            // Estados con localStorage
+            const [products, setProducts] = useState(() => 
+                StorageService.load(CONFIG.STORAGE_KEYS.PRODUCTS, [
+                    { id: 1, name: 'Pizza Margherita', price: 12.99, stock: 20, category: 'Platos Principales', emoji: '🍕', deleted: false },
+                    { id: 2, name: 'Hamburguesa Clásica', price: 8.99, stock: 15, category: 'Platos Principales', emoji: '🍔', deleted: false },
+                    { id: 3, name: 'Ensalada César', price: 7.50, stock: 25, category: 'Ensaladas', emoji: '🥗', deleted: false },
+                    { id: 4, name: 'Café Americano', price: 2.50, stock: 50, category: 'Bebidas', emoji: '☕', deleted: false },
+                ])
+            );
+
+            const [sales, setSales] = useState(() => 
+                StorageService.load(CONFIG.STORAGE_KEYS.SALES, [])
+            );
+
+            const [categories, setCategories] = useState(() =>
+                StorageService.load(CONFIG.STORAGE_KEYS.CATEGORIES, [
+                    'Platos Principales',
+                    'Ensaladas',
+                    'Bebidas',
+                    'Postres'
+                ])
+            );
+
+            const [users, setUsers] = useState(() =>
+                StorageService.load(CONFIG.STORAGE_KEYS.USERS, [
+                    { id: 1, username: 'admin', password: 'admin123', name: 'Administrador', role: 'admin' },
+                    { id: 2, username: 'cajero', password: 'cajero123', name: 'Cajero Principal', role: 'cashier' }
+                ])
+            );
+
+            const businessData = StorageService.load(CONFIG.STORAGE_KEYS.BUSINESS, CONFIG.DEFAULT_BUSINESS);
+            const [businessName, setBusinessName] = useState(businessData.name);
+            const [businessLogo, setBusinessLogo] = useState(businessData.logo);
+            const [logoType, setLogoType] = useState(businessData.logoType);
+
+            const [cart, setCart] = useState([]);
+            const [showPaymentModal, setShowPaymentModal] = useState(false);
+            const [showReceipt, setShowReceipt] = useState(false);
+            const [lastSale, setLastSale] = useState(null);
+
+            // Guardar en localStorage cuando cambien los datos
+            useEffect(() => {
+                StorageService.save(CONFIG.STORAGE_KEYS.PRODUCTS, products);
+            }, [products]);
+
+            useEffect(() => {
+                StorageService.save(CONFIG.STORAGE_KEYS.SALES, sales);
+            }, [sales]);
+
+            useEffect(() => {
+                StorageService.save(CONFIG.STORAGE_KEYS.CATEGORIES, categories);
+            }, [categories]);
+
+            useEffect(() => {
+                StorageService.save(CONFIG.STORAGE_KEYS.USERS, users);
+            }, [users]);
+
+            useEffect(() => {
+                StorageService.save(CONFIG.STORAGE_KEYS.BUSINESS, {
+                    name: businessName,
+                    logo: businessLogo,
+                    logoType: logoType
+                });
+            }, [businessName, businessLogo, logoType]);
+
+            const addToCart = (product) => {
+                const existingItem = cart.find(item => item.id === product.id);
+                if (existingItem) {
+                    if (existingItem.quantity < product.stock) {
+                        setCart(cart.map(item =>
+                            item.id === product.id
+                                ? { ...item, quantity: item.quantity + 1 }
+                                : item
+                        ));
+                    } else {
+                        alert('Stock insuficiente');
+                    }
+                } else {
+                    if (product.stock > 0) {
+                        setCart([...cart, { ...product, quantity: 1 }]);
+                    } else {
+                        alert('Producto sin stock');
+                    }
+                }
+            };
+
+            const removeFromCart = (id) => {
+                setCart(cart.filter(item => item.id !== id));
+            };
+
+            const updateQuantity = (id, change) => {
+                setCart(cart.map(item => {
+                    if (item.id === id) {
+                        const newQuantity = item.quantity + change;
+                        if (newQuantity > 0 && newQuantity <= item.stock) {
+                            return { ...item, quantity: newQuantity };
+                        }
+                    }
+                    return item;
+                }));
+            };
+
+            const getTotal = useCallback(() => {
+                return cart.reduce((sum, item) => sum + (item.price * item.quantity), 0).toFixed(2);
+            }, [cart]);
+
+            const handleLogin = (username, password) => {
+                const user = users.find(u => u.username === username && u.password === password);
+                if (user) {
+                    setIsLoggedIn(true);
+                    setCurrentUser(user);
+                    setCurrentView('sales');
+                } else {
+                    alert('Usuario o contraseña incorrectos');
+                }
+            };
+
+            const handleLogout = () => {
+                setIsLoggedIn(false);
+                setCurrentUser(null);
+                setCurrentView('login');
+                setCart([]);
+            };
+
+            const processSale = (paymentData) => {
+                const sale = {
+                    id: Date.now(),
+                    ...paymentData,
+                    date: new Date().toISOString(),
+                    time: Formatters.time(new Date()),
+                    cashier: currentUser?.name || 'Cajero',
+                    deleted: false,
+                    cancelled: false,
+                    // Añadir campos para tracking de anulaciones
+                    cancelledAt: null,
+                    cancelledBy: null,
+                    cancellationReason: null,
+                    originalTotal: paymentData.total,
+                    status: 'completed' // completed, cancelled
+                };
+
+                paymentData.items.forEach(item => {
+                    setProducts(products.map(p =>
+                        p.id === item.id
+                            ? { ...p, stock: p.stock - item.quantity }
+                            : p
+                    ));
+                });
+
+                setSales([...sales, sale]);
+                setLastSale(sale);
+                setCart([]);
+                setShowReceipt(true);
+                
+                // Cerrar el modal de pago automáticamente
+                setShowPaymentModal(false);
+            };
+
+            const exportData = () => {
+                const data = {
+                    products,
+                    sales,
+                    businessName,
+                    businessLogo,
+                    logoType,
+                    categories,
+                    users,
+                    exportDate: new Date().toISOString()
+                };
+                const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `restaurantpos_backup_${new Date().toISOString().split('T')[0]}.json`;
+                a.click();
+            };
+
+            const importData = (e) => {
+                const file = e.target.files[0];
+                if (file) {
+                    const reader = new FileReader();
+                    reader.onload = (event) => {
+                        try {
+                            const data = JSON.parse(event.target.result);
+                            if (window.confirm('¿Estás seguro de importar estos datos? Se sobrescribirá la información actual.')) {
+                                setProducts(data.products || []);
+                                setSales(data.sales || []);
+                                setBusinessName(data.businessName || CONFIG.DEFAULT_BUSINESS.name);
+                                setBusinessLogo(data.businessLogo || CONFIG.DEFAULT_BUSINESS.logo);
+                                setLogoType(data.logoType || CONFIG.DEFAULT_BUSINESS.logoType);
+                                if (data.categories) setCategories(data.categories);
+                                if (data.users) setUsers(data.users);
+                                alert('Datos importados exitosamente');
+                            }
+                        } catch (error) {
+                            alert('Error al importar los datos. Verifica que el archivo sea válido.');
+                        }
+                    };
+                    reader.readAsText(file);
+                }
+            };
+
+            useEffect(() => {
+                if (showReceipt && lastSale) {
+                    setTimeout(() => window.print(), 100);
+                }
+            }, [showReceipt, lastSale]);
+
+            const contextValue = {
+                products, setProducts,
+                sales, setSales,
+                categories, setCategories,
+                users, setUsers,
+                businessName, setBusinessName,
+                businessLogo, setBusinessLogo,
+                logoType, setLogoType,
+                currentUser,
+                cart, setCart,
+                addToCart,
+                removeFromCart,
+                updateQuantity,
+                getTotal,
+                setShowPaymentModal,
+                exportData,
+                importData
+            };
+
+            if (!isLoggedIn) {
+                return <Login onLogin={handleLogin} />;
+            }
+
+            return (
+                <AppContext.Provider value={contextValue}>
+                    <div className="min-h-screen bg-gray-50">
+                        <Header user={currentUser} onLogout={handleLogout} />
+                        
+                        <Navigation 
+                            currentView={currentView} 
+                            onViewChange={setCurrentView} 
+                        />
+
+                        <main className="main-container container mx-auto px-3 sm:px-6 py-4 sm:py-6">
+                            {currentView === 'sales' && <SalesModule />}
+                            {currentView === 'reports' && <ReportsModule />}
+                            {currentView === 'dashboard' && currentUser?.role === 'admin' && <DashboardModule />}
+                            {currentView === 'inventory' && currentUser?.role === 'admin' && <InventoryModule />}
+                            {currentView === 'settings' && currentUser?.role === 'admin' && <SettingsModule />}
+                        </main>
+
+                        <PaymentModal
+                            isOpen={showPaymentModal}
+                            onClose={() => {
+                                setShowPaymentModal(false);
+                            }}
+                            onConfirm={processSale}
+                        />
+
+                        {showReceipt && lastSale && (
+                            <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
+                                <div className="bg-white rounded-xl shadow-2xl w-full max-w-md modal-content">
+                                    <div className="p-4 sm:p-6 no-print">
+                                        <div className="flex justify-between items-center mb-4">
+                                            <h3 className="text-xl font-bold">Venta Completada</h3>
+                                            <button
+                                                onClick={() => setShowReceipt(false)}
+                                                className="touch-target p-2 hover:bg-gray-100 rounded-lg"
+                                            >
+                                                <Icons.X size={24} />
+                                            </button>
+                                        </div>
+
+                                        <ThermalReceipt 
+                                            sale={lastSale} 
+                                            business={{ name: businessName, logo: businessLogo, logoType }}
+                                        />
+
+                                        <div className="flex gap-3">
+                                            <Button
+                                                variant="info"
+                                                icon={<Icons.Printer size={20} />}
+                                                onClick={() => window.print()}
+                                                fullWidth
+                                            >
+                                                Imprimir
+                                            </Button>
+                                            <Button
+                                                variant="secondary"
+                                                onClick={() => setShowReceipt(false)}
+                                                fullWidth
+                                            >
+                                                Cerrar
+                                            </Button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+                    </div>
+                </AppContext.Provider>
+            );
+        };
+
+        ReactDOM.render(<RestaurantApp />, document.getElementById('root'));
+    </script>
+</body>
+</html>
